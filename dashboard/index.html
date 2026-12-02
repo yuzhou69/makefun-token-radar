@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by implied value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#board">Skip to the board</a>
+<noscript><p class="noscript">This dashboard needs JavaScript: every value on the board is computed in your browser from data.js, with no network requests.</p></noscript>
+<div class="shell">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><span class="brand-name">TOKEN RADAR</span></div>
+    <div class="top-meta">
+      <span>Snapshot <b id="as-of" class="num">—</b></span>
+      <span>Source: DefiLlama</span>
+      <span>Model <b id="model-ver" class="num">—</b></span>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="Snapshot summary">
+    <div class="stat"><span class="stat-label">Watchlist covered</span><b class="num" id="stat-watch">—</b></div>
+    <div class="stat"><span class="stat-label">Board rows</span><b class="num" id="stat-board">—</b></div>
+    <div class="stat"><span class="stat-label">Total implied value</span><b class="num" id="stat-total">—</b></div>
+    <div class="stat"><span class="stat-label">Comps sample</span><b class="num" id="stat-comps">—</b></div>
+  </section>
+
+  <section class="controls" aria-label="Board controls">
+    <div class="field">
+      <label for="q">Search</label>
+      <input type="search" id="q" placeholder="name, slug, category or chain" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="category">Category</label>
+      <select id="category"><option value="all">All categories</option></select>
+    </div>
+    <div class="field">
+      <label for="chain">Chain</label>
+      <select id="chain"><option value="all">All chains</option></select>
+    </div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort">
+        <option value="implied">Implied value</option>
+        <option value="rank">Rank</option>
+        <option value="tvl">TVL</option>
+        <option value="growth">7d change</option>
+        <option value="age">Age</option>
+        <option value="name">Name</option>
+        <option value="multiple">Multiple</option>
+      </select>
+    </div>
+    <div class="field">
+      <span class="field-label" id="tab-label">Token status</span>
+      <div class="tabs" role="group" aria-labelledby="tab-label">
+        <button type="button" id="tab-pre" aria-pressed="true">Pre-token</button>
+        <button type="button" id="tab-live" aria-pressed="false">Live token</button>
+      </div>
+    </div>
+    <span class="count" id="count" role="status" aria-live="polite">—</span>
+  </section>
+
+  <p class="sandbox-note" id="sandbox-note" hidden>Sandbox preview — values below are recomputed with your slider settings, not the submitted board values.</p>
+
+  <main id="board" tabindex="-1" aria-busy="true">
+    <div class="panel table-wrap">
+      <table id="board-table">
+        <caption class="sub">Pre-token protocols, strongest implied value first. Select a row for its model breakdown and farm plan.</caption>
+        <thead>
+          <tr>
+            <th scope="col"><button type="button" data-sort="rank">Rank</button></th>
+            <th scope="col"><button type="button" data-sort="name">Protocol</button></th>
+            <th scope="col"><button type="button" data-sort="tvl">TVL</button></th>
+            <th scope="col"><button type="button" data-sort="growth">7d</button></th>
+            <th scope="col"><button type="button" data-sort="age">Age</button></th>
+            <th scope="col"><button type="button" data-sort="implied">Implied value</button></th>
+            <th scope="col"><button type="button" data-sort="multiple">Multiple</button></th>
+            <th scope="col">Token</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden>
+        <h2>No protocol matches that filter</h2>
+        <p>Clear the search or pick another category or chain to see the board again.</p>
+        <button class="button primary" type="button" id="clear-filters">Clear filters</button>
+      </div>
+    </div>
+  </main>
+
+  <section class="panel model" aria-labelledby="model-title">
+    <h2 id="model-title">How implied value is computed</h2>
+    <p class="sub">One function scores every row from the snapshot figures. No protocol name is special-cased and no row is hand-picked.</p>
+    <p class="formula" id="formula">implied = round( tvl_usd × category_multiple × (1 + clamp(change_7d) / 100 × growth_weight) × (maturity_floor + min(age_days, maturity_days) / maturity_days × maturity_range) )</p>
+    <h3>Comps calibration — category multiples from live-token peers</h3>
+    <div class="table-wrap">
+      <table id="comps-table">
+        <thead><tr><th scope="col">Category</th><th scope="col">n</th><th scope="col">Median multiple</th><th scope="col">p25 – p75</th><th scope="col">Adopted multiple</th></tr></thead>
+        <tbody id="comps-rows"></tbody>
+      </table>
+    </div>
+    <h3>Worked example — rank 1</h3>
+    <div class="equation" id="worked"></div>
+    <h3>Distribution — implied value</h3>
+    <div class="dist" id="dist-implied" role="img" aria-label="Histogram of implied values"></div>
+    <h3>Distribution — TVL</h3>
+    <div class="dist" id="dist-tvl" role="img" aria-label="Histogram of TVL"></div>
+  </section>
+
+  <section class="panel sandbox" aria-labelledby="sandbox-title">
+    <h2 id="sandbox-title">Model sandbox</h2>
+    <p class="sub">Drag a slider and the board recomputes instantly. Sandbox preview only — it never changes the submitted board values.</p>
+    <div class="sliders">
+      <div class="field">
+        <label for="gw">Growth weight <output class="num" id="gw-out" for="gw">—</output></label>
+        <input type="range" id="gw" min="0" max="1" step="0.05" value="0.5">
+      </div>
+      <div class="field">
+        <label for="ms">Multiple scale <output class="num" id="ms-out" for="ms">—</output></label>
+        <input type="range" id="ms" min="0.5" max="2" step="0.05" value="1">
+      </div>
+      <button class="button" type="button" id="sandbox-reset">Reset sandbox</button>
+    </div>
+  </section>
+
+  <footer>
+    <p>Implied value is a model estimate, not a price promise. A protocol listed as having “no token on record” is not the same as having no token.</p>
+  </footer>
+</div>
+
+<dialog class="detail" id="detail" aria-labelledby="detail-title">
+  <div class="detail-head">
+    <div>
+      <span class="brand-name" id="detail-kicker"></span>
+      <h2 id="detail-title"></h2>
+      <p class="sub" id="detail-sub"></p>
+    </div>
+    <button class="close" type="button" id="detail-close" aria-label="Close details">Close</button>
+  </div>
+  <section class="detail-section" aria-labelledby="detail-model-title">
+    <h3 id="detail-model-title">Model breakdown</h3>
+    <div class="equation" id="detail-equation"></div>
+    <p class="sub" id="detail-check"></p>
+  </section>
+  <section class="detail-section" aria-labelledby="detail-farm-title">
+    <h3 id="detail-farm-title">Farm plan</h3>
+    <ol class="steps" id="detail-steps"></ol>
+  </section>
+</dialog>
+
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
